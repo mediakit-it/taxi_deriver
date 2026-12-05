@@ -57,7 +57,7 @@ class ClientRealtimeTest extends TestCase
                     && abs($event->lat - 53.5210) < 0.0001
                     && abs($event->lng - 30.2400) < 0.0001
                     && $event->broadcastAs() === 'driverLocation'
-                    && $channel->name === 'user.' . $client->id;
+                    && $channel->name === 'private-user.' . $client->id;
             }
         );
     }

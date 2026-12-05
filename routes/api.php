@@ -12,6 +12,8 @@ use App\Http\Controllers\api\DriverOrderController;
 use App\Http\Controllers\api\ClientNotificationController;
 use App\Http\Controllers\api\GeocodeController;
 use App\Http\Controllers\api\EmailVerificationController;
+use App\Http\Controllers\api\DeviceTokenController;
+use App\Http\Controllers\api\DriverEarningsController;
 /*
 |--------------------------------------------------------------------------
 | API Routes
@@ -45,6 +47,11 @@ Route::prefix('v1')->group(function () {
         // Отмена заказа в поездке с причиной и комментарием
         // (роль водителя проверяет FormRequest).
         Route::post('/driver/orders/cancel', [DriverOrderController::class, 'cancel']);
+        // FCM-токены устройств для push-уведомлений
+        Route::post('/device-tokens', [DeviceTokenController::class, 'store']);
+        Route::delete('/device-tokens', [DeviceTokenController::class, 'destroy']);
+        // Заработок водителя (комиссия фиксируется в заказе при завершении)
+        Route::get('/driver/earnings', [DriverEarningsController::class, 'index']);
     });
     // Привязка устройства водителя к авто при установке приложения:
     // без авторизации (экран входа), доступ по паролю привязки из
@@ -164,19 +171,14 @@ Route::get('/suggest', function (Request $request) {
         return response()->json(['error' => 'Suggest service is not configured'], 503);
     }
 
-    $response = Http::get('https://suggest-maps.yandex.ru/v1/suggest', [
+    // Зона подсказок - из настроек зоны обслуживания (раньше здесь
+    // были захардкожены координаты одного района).
+    $response = Http::get('https://suggest-maps.yandex.ru/v1/suggest', array_merge([
         'apikey' => $apiKey,
         'text' => $query,
         'lang' => 'ru_RU',
-                'll' => '30.240320,53.518235',   // Долгота,Широта (именно в таком порядке!)
-        'spn' => '0.54,0.27',            // Ширина (долгота), Высота (широта)
-        
-        // 👇 Включаем строгие границы
-        'strict_bounds' => 1,
-        
         'results' => 10,
-
-    ]);
+    ], app(\App\Services\YandexGeocodeService::class)->suggestAreaParams()));
 
     \Log::info($response);
 

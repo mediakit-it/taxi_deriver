@@ -30,9 +30,10 @@ use App\Http\Controllers\admin\AppDeletionStepController;
 */
 
 
-Route::post('/pusher/auth', function (Illuminate\Http\Request $request) {
-    return Broadcast::auth($request);
-});
+// Аудит 04.12.2026 (C2): публичный /pusher/auth без авторизации удалён.
+// Авторизация приватных каналов уже зарегистрирована в
+// BroadcastServiceProvider: приложения - POST /broadcasting/auth
+// (auth:api), панель - POST /admin/broadcasting/auth (web-сессия).
 
 Route::get('/', function () {
     return view('site.html.index');
@@ -89,6 +90,11 @@ Route::middleware(['auth:web', 'admin'])->prefix('admin')->group(function () {
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
 
     Route::get('/drivers', [DriverController::class, 'index'])->name('drivers.index');
+
+    // Финансовая отчётность: выручка, комиссия службы и заработок
+    // водителей за период + выгрузка CSV.
+    Route::get('/reports', [\App\Http\Controllers\admin\ReportController::class, 'index'])->name('reports.index');
+    Route::get('/reports/export', [\App\Http\Controllers\admin\ReportController::class, 'export'])->name('reports.export');
 
     Route::get('mainPage', 'App\Http\Controllers\admin\MainPageController@index')->name('mainPage');
 
