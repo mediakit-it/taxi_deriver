@@ -4,6 +4,7 @@ namespace App\Events;
 
 use App\Models\Order;
 use Illuminate\Broadcasting\Channel;
+use Illuminate\Broadcasting\PrivateChannel;
 use Illuminate\Broadcasting\InteractsWithSockets;
 use Illuminate\Contracts\Broadcasting\ShouldBroadcastNow;
 use Illuminate\Foundation\Events\Dispatchable;
@@ -20,7 +21,7 @@ class OrderStatusChanged implements ShouldBroadcastNow
 
     public function broadcastOn(): Channel
     {
-        return new Channel('admin.orders');
+        return new PrivateChannel('admin.orders');
     }
 
     public function broadcastAs(): string
