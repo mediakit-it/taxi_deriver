@@ -184,6 +184,10 @@ class OrderController extends Controller
             return response()->json(['error' => 'Unauthenticated'], 401);
         }
 
+        if ($forbidden = $this->requireDriver($user)) {
+            return $forbidden;
+        }
+
         $order = Order::find($request->input('orderId'));
 
         if (!$order) {
@@ -242,7 +246,7 @@ class OrderController extends Controller
             return response()->json(['status' => true]);
         }
 
-        if ($order->driver_id) {
+        if (!$this->claimOrder($order, $user)) {
             $this->logOrderActivity('ADD_DRIVING_ALREADY_ASSIGNED', [
                 'order_id' => $order->id,
                 'current_driver_id' => $order->driver_id,
@@ -250,10 +254,6 @@ class OrderController extends Controller
             ], $user);
             return response()->json(['status' => false, 'message' => 'Order already assigned']);
         }
-        
-        $order->driver_id = $user->id;
-        $order->status = 'assigned';
-        $order->save();
 
         $this->logOrderActivity('ADD_DRIVING_SUCCESS', [
             'order_id' => $order->id,
@@ -300,8 +300,25 @@ class OrderController extends Controller
             return response()->json(['status' => false, 'message' => 'Order not found'], 404);
         }
         
+        // H1: закрыть поездку может только назначенный водитель, и
+        // только в завершение или отмену из активного статуса. Раньше
+        // любой авторизованный пользователь писал в заказ произвольную
+        // строку статуса.
+        if ((int) $order->driver_id !== (int) $user->id) {
+            return response()->json(['status' => false, 'message' => 'Forbidden'], 403);
+        }
+
+        $target = $request->input('zakaz');
+        if (!in_array($target, [Order::STATUS_COMPLETED, Order::STATUS_CANCELED], true)
+            || in_array($order->status, [Order::STATUS_COMPLETED, Order::STATUS_CANCELED], true)
+            || ($target === Order::STATUS_COMPLETED
+                && !in_array($order->status, [Order::STATUS_ASSIGNED, Order::STATUS_ON_PLACE, Order::STATUS_IN_PROGRESS], true))
+        ) {
+            return response()->json(['status' => false, 'message' => 'Invalid status transition'], 422);
+        }
+
         $old_status = $order->status;
-        $order->status = $request->input('zakaz');
+        $order->status = $target;
         $order->duration = $request->input('time');
         $order->save();
 
@@ -354,6 +371,17 @@ class OrderController extends Controller
             return response()->json(['error' => 'Unauthenticated'], 401);
         }
 
+        // В режимах фиксированной цены (auto/combined) водитель цену
+        // не ставит: она рассчитана сервером при создании заказа.
+        // Правка цены в этих режимах - только у диспетчера в админке.
+        $priceMode = app(\App\Services\FunctionalSettingsService::class)->all()['price_mode'];
+        if (in_array($priceMode, ['auto', 'combined'], true)) {
+            return response()->json([
+                'status' => false,
+                'message' => 'Цена рассчитана автоматически и не может быть изменена водителем',
+            ], 422);
+        }
+
         // Цена необязательна, но если передана - только число и не ниже
         // нуля. Раньше валидации не было: строка "null" из приложения
         // писалась прямо в decimal-колонку, и strict-режим MySQL отвечал
@@ -370,6 +398,11 @@ class OrderController extends Controller
                 'order_id' => $request->input('orderId')
             ], $user);
             return response()->json(['status' => false, 'message' => 'Order not found'], 404);
+        }
+
+        // H1: цену ставит только назначенный на заказ водитель.
+        if ((int) $order->driver_id !== (int) $user->id) {
+            return response()->json(['status' => false, 'message' => 'Forbidden'], 403);
         }
         
         // Обновляем цену только если она передана в запросе
@@ -460,6 +493,21 @@ class OrderController extends Controller
             $fromLng = $point['lng'];
         }
 
+        // Фиксированный расчёт цены (режимы auto/combined): цена
+        // считается на сервере по тарифу из маршрута приложения и
+        // фиксируется в заказе сразу; водитель её потом не меняет.
+        // В режиме manual цена остаётся пустой - её назовёт водитель
+        // по итогам поездки, как было всегда.
+        $fare = null;
+        $priceMode = app(\App\Services\FunctionalSettingsService::class)->all()['price_mode'];
+        if (in_array($priceMode, ['auto', 'combined'], true)) {
+            $fare = app(\App\Services\FareCalculator::class)->forOrder(
+                $request->input('tariff'),
+                max(0, (int) $request->input('distance', 0)),
+                max(0, (int) $request->input('duration', 0))
+            );
+        }
+
         $order = Order::create([
             'client_id' => $user->id,
             'client_first_name' => $user->first_name,
@@ -475,7 +523,10 @@ class OrderController extends Controller
             'time_to_client' => 0,
             'distance' => max(0, (int) $request->input('distance', 0)),
             'duration' => max(0, (int) $request->input('duration', 0)),
-            'price' => null,
+            'price' => $fare['price'] ?? null,
+            'price_base' => $fare['price_base'] ?? null,
+            'price_coefficient' => $fare['coefficient'] ?? null,
+            'price_condition' => $fare['condition'] ?? null,
             'tariff' => $request->input('tariff'),
             // Источник заказа из приложения проставляет сервер,
             // входное значение приложения не принимается
@@ -489,7 +540,7 @@ class OrderController extends Controller
             'to_coordinates' => "$toLat, $toLng",
         ], $user);
 
-        event(new OrderCreated());
+        event(new OrderCreated($order));
         event(new OrderSentNewDriving('Поступил новый заказ'));
 
         return response()->json(['status' => true]);
@@ -555,6 +606,11 @@ class OrderController extends Controller
         event(new OrderCreated());
 
         if($order->client_id == $user->id){
+            // H1: завершённый/уже отменённый заказ клиент отменить не может.
+            if (in_array($order->status, [Order::STATUS_COMPLETED, Order::STATUS_CANCELED], true)) {
+                return response()->json(['status' => false, 'message' => 'Order already finished']);
+            }
+
             $old_status = $order->status;
             $order->status = 'canceled';
             $order->save();
@@ -601,6 +657,15 @@ class OrderController extends Controller
             return response()->json(['status' => false, 'message' => 'Order not found'], 404);
         }
 
+        // H1: раньше отменить чужой заказ мог любой авторизованный
+        // пользователь. Теперь - только назначенный водитель и только
+        // незавершённый заказ.
+        if ((int) $order->driver_id !== (int) $user->id
+            || in_array($order->status, [Order::STATUS_COMPLETED, Order::STATUS_CANCELED], true)
+        ) {
+            return response()->json(['status' => false, 'message' => 'Forbidden'], 403);
+        }
+
         $old_status = $order->status;
         $order->status = 'canceled';
         $order->save();
@@ -635,6 +700,10 @@ class OrderController extends Controller
         if (!$user) {
             $this->logOrderActivity('ACCEPT_ORDER_BY_DRIVER_FAILED', ['reason' => 'Unauthenticated']);
             return response()->json(['error' => 'Unauthenticated'], 401);
+        }
+
+        if ($forbidden = $this->requireDriver($user)) {
+            return $forbidden;
         }
 
         $order = Order::find($request->input('orderId'));
@@ -702,7 +771,7 @@ class OrderController extends Controller
             ]);
         }
 
-        if ($order->driver_id) {
+        if (!$this->claimOrder($order, $user)) {
             $this->logOrderActivity('ACCEPT_ORDER_BY_DRIVER_ALREADY_ASSIGNED', [
                 'order_id' => $order->id,
                 'current_driver_id' => $order->driver_id,
@@ -710,10 +779,6 @@ class OrderController extends Controller
             ], $user);
             return response()->json(['status' => false, 'message' => 'Order already assigned']);
         }
-        
-        $order->driver_id = $user->id;
-        $order->status = 'assigned';
-        $order->save();
 
         $this->logOrderActivity('ACCEPT_ORDER_BY_DRIVER_SUCCESS', [
             'order_id' => $order->id,
@@ -756,6 +821,10 @@ class OrderController extends Controller
         if (!$user) {
             $this->logOrderActivity('DECLINE_ORDER_BY_DRIVER_FAILED', ['reason' => 'Unauthenticated']);
             return response()->json(['error' => 'Unauthenticated'], 401);
+        }
+
+        if ($forbidden = $this->requireDriver($user)) {
+            return $forbidden;
         }
 
         $order = Order::find($request->input('orderId'));
@@ -860,6 +929,49 @@ class OrderController extends Controller
         event(new OrderStatusChanged($order, 'ride_started'));
 
         return response()->json(['status' => true]);
+    }
+
+    // Атомарное занятие свободного заказа (аудит 04.12.2026, H1):
+    // строка блокируется внутри транзакции, поэтому два водителя,
+    // принявшие один заказ одновременно, не могут оба его получить;
+    // терминальный или уже занятый заказ занять нельзя (раньше
+    // accept воскрешал завершённые/отменённые заказы).
+    private function claimOrder(Order $order, User $user): bool
+    {
+        return \Illuminate\Support\Facades\DB::transaction(function () use ($order, $user) {
+            $locked = Order::where('id', $order->id)->lockForUpdate()->first();
+
+            if (!$locked || $locked->driver_id) {
+                return false;
+            }
+
+            if (!in_array($locked->status, [Order::STATUS_PENDING, Order::STATUS_SEARCHING, Order::STATUS_SEARCHING_OTHER], true)) {
+                return false;
+            }
+
+            $locked->driver_id = $user->id;
+            $locked->status = Order::STATUS_ASSIGNED;
+            // Авто из applyBoundCar живёт на переданном экземпляре.
+            if (!$locked->car_id && $order->car_id) {
+                $locked->car_id = $order->car_id;
+            }
+            $locked->save();
+
+            $order->setRawAttributes($locked->getAttributes(), true);
+
+            return true;
+        });
+    }
+
+    // Роль водителя обязательна для водительских действий (H1):
+    // клиент с обычным аккаунтом не может принимать/закрывать заказы.
+    private function requireDriver(User $user)
+    {
+        if ($user->role !== User::ROLE_DRIVER) {
+            return response()->json(['status' => false, 'message' => 'Forbidden'], 403);
+        }
+
+        return null;
     }
 
     // Есть ли у водителя другой активный заказ (назначен, на месте или

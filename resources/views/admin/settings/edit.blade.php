@@ -72,6 +72,74 @@
                         <small class="text-muted">От 10 до 600 секунд. По истечении времени заказ считается непринятым.</small>
                     </div>
                     <div class="mb-3">
+                        <label for="default_commission_percent" class="form-label fw-bold">Комиссия службы по умолчанию, %</label>
+                        <input type="number" step="0.01" class="form-control" id="default_commission_percent" name="default_commission_percent"
+                               value="{{ old('default_commission_percent', $settings['default_commission_percent'] ?? '') }}"
+                               min="0" max="100">
+                        <small class="text-muted">Действует для водителей, у которых не задан индивидуальный процент в карточке водителя. Комиссия фиксируется в заказе в момент завершения поездки.</small>
+                    </div>
+                    <div class="mb-3">
+                        <label for="surge_max_coefficient" class="form-label fw-bold">Максимальный повышающий коэффициент цены</label>
+                        <input type="number" step="0.05" class="form-control" id="surge_max_coefficient" name="surge_max_coefficient"
+                               value="{{ old('surge_max_coefficient', $settings['surge_max_coefficient'] ?? '') }}"
+                               min="1" max="5" placeholder="3">
+                        <small class="text-muted">Потолок любого повышающего коэффициента при фиксированном расчёте цены (по умолчанию 3). Ставьте не ниже самого большого коэффициента ниже.</small>
+                    </div>
+                    <div class="mb-3">
+                        <label for="surge_manual_coefficient" class="form-label fw-bold">Ручной повышающий коэффициент (диспетчер)</label>
+                        <input type="number" step="0.05" class="form-control" id="surge_manual_coefficient" name="surge_manual_coefficient"
+                               value="{{ old('surge_manual_coefficient', $settings['surge_manual_coefficient'] ?? '') }}"
+                               min="1" max="3" placeholder="Например: 1.3">
+                        <small class="text-muted">Имеет приоритет над погодным. Действует до времени ниже; пусто - выключен.</small>
+                    </div>
+                    <div class="mb-3">
+                        <label for="surge_manual_until" class="form-label fw-bold">Ручной коэффициент действует до</label>
+                        <input type="datetime-local" class="form-control" id="surge_manual_until" name="surge_manual_until"
+                               value="{{ old('surge_manual_until', !empty($settings['surge_manual_until']) ? str_replace(' ', 'T', substr($settings['surge_manual_until'], 0, 16)) : '') }}">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">Погодные коэффициенты (фиксированный расчёт цены)</label>
+                        <small class="text-muted d-block mb-2">Каждая служба ставит свои цифры: пустое поле - значение по умолчанию из скобок.</small>
+                        <div class="row">
+                            <div class="col-md-4 mb-2">
+                                <label class="form-label" for="surge_coef_snow">Снегопад (1.3)</label>
+                                <input type="number" step="0.05" min="1" max="5" class="form-control" id="surge_coef_snow" name="surge_coef_snow" value="{{ old('surge_coef_snow', $settings['surge_coef_snow'] ?? '') }}">
+                            </div>
+                            <div class="col-md-4 mb-2">
+                                <label class="form-label" for="surge_coef_snow_heavy">Сильный снегопад (1.5)</label>
+                                <input type="number" step="0.05" min="1" max="5" class="form-control" id="surge_coef_snow_heavy" name="surge_coef_snow_heavy" value="{{ old('surge_coef_snow_heavy', $settings['surge_coef_snow_heavy'] ?? '') }}">
+                            </div>
+                            <div class="col-md-4 mb-2">
+                                <label class="form-label" for="surge_coef_freezing_rain">Ледяной дождь (1.4)</label>
+                                <input type="number" step="0.05" min="1" max="5" class="form-control" id="surge_coef_freezing_rain" name="surge_coef_freezing_rain" value="{{ old('surge_coef_freezing_rain', $settings['surge_coef_freezing_rain'] ?? '') }}">
+                            </div>
+                            <div class="col-md-4 mb-2">
+                                <label class="form-label" for="surge_coef_rain_heavy">Ливень, гроза (1.4)</label>
+                                <input type="number" step="0.05" min="1" max="5" class="form-control" id="surge_coef_rain_heavy" name="surge_coef_rain_heavy" value="{{ old('surge_coef_rain_heavy', $settings['surge_coef_rain_heavy'] ?? '') }}">
+                            </div>
+                            <div class="col-md-4 mb-2">
+                                <label class="form-label" for="surge_coef_rain">Дождь (1.25)</label>
+                                <input type="number" step="0.05" min="1" max="5" class="form-control" id="surge_coef_rain" name="surge_coef_rain" value="{{ old('surge_coef_rain', $settings['surge_coef_rain'] ?? '') }}">
+                            </div>
+                            <div class="col-md-4 mb-2">
+                                <label class="form-label" for="surge_coef_rain_light">Небольшой дождь (1.15)</label>
+                                <input type="number" step="0.05" min="1" max="5" class="form-control" id="surge_coef_rain_light" name="surge_coef_rain_light" value="{{ old('surge_coef_rain_light', $settings['surge_coef_rain_light'] ?? '') }}">
+                            </div>
+                            <div class="col-md-4 mb-2">
+                                <label class="form-label" for="surge_coef_fog">Туман (1.15)</label>
+                                <input type="number" step="0.05" min="1" max="5" class="form-control" id="surge_coef_fog" name="surge_coef_fog" value="{{ old('surge_coef_fog', $settings['surge_coef_fog'] ?? '') }}">
+                            </div>
+                            <div class="col-md-4 mb-2">
+                                <label class="form-label" for="surge_coef_extreme">Мороз ниже -25 / жара выше +35 (1.2)</label>
+                                <input type="number" step="0.05" min="1" max="5" class="form-control" id="surge_coef_extreme" name="surge_coef_extreme" value="{{ old('surge_coef_extreme', $settings['surge_coef_extreme'] ?? '') }}">
+                            </div>
+                            <div class="col-md-4 mb-2">
+                                <label class="form-label" for="surge_coef_wind">Ветер от 70 км/ч (1.2)</label>
+                                <input type="number" step="0.05" min="1" max="5" class="form-control" id="surge_coef_wind" name="surge_coef_wind" value="{{ old('surge_coef_wind', $settings['surge_coef_wind'] ?? '') }}">
+                            </div>
+                        </div>
+                    </div>
+                    <div class="mb-3">
                         <label for="car_bind_password" class="form-label fw-bold">Пароль привязки авто</label>
                         <input type="password" class="form-control" id="car_bind_password" name="car_bind_password"
                                value="" autocomplete="new-password"
