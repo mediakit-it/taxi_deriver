@@ -53,6 +53,17 @@ class UserController extends Controller
             'role'=>$request->role,
         ]);
 
+        // Индивидуальная комиссия водителя (поле есть только в форме
+        // водителя): пустое значение = действует общий процент из
+        // настроек.
+        if ($user && $request->has('commission_percent')) {
+            $target->update([
+                'commission_percent' => $request->filled('commission_percent')
+                    ? (float) $request->input('commission_percent')
+                    : null,
+            ]);
+        }
+
         if($user)
             return redirect(route('user.index'));
 
