@@ -46,3 +46,9 @@ Thumbs.db
 # Mobile app builds - artifacts, not code
 *.apk
 *.aab
+
+# Firebase service account key (секрет)
+/storage/app/firebase/
+*.service-account.json
+
+!.env.production.example

@@ -139,7 +139,7 @@ class AuthController extends Controller
     public function register(Request $request, EmailVerificationService $verification)
     {
 
-        \Log::info($request->all());
+        // Аудит 04.12.2026 (H2): пароль из запроса в лог не пишем.
 
         // Если по этому адресу запрашивали код подтверждения (поток клиентского
         // приложения: verify2 -> v1/auth/verify-email -> userSignUp), регистрация
@@ -182,9 +182,7 @@ class AuthController extends Controller
     public function verify(Request $request)
     {
 
-        Log::error($request->email);
-
-        Log::error($request->verification_code);
+        // Аудит 04.12.2026 (H2): код подтверждения в лог не пишем.
         // Проверка входных данных
         $request->validate([
             'email' => 'required|email',
@@ -219,9 +217,6 @@ class AuthController extends Controller
     public function newVerifyCode(Request $request)
     {
 
-        Log::error($request->email);
-
-        Log::error('----');
         // Проверка входных данных
         $request->validate([
             'email' => 'required|email',

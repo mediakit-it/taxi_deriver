@@ -36,6 +36,7 @@ class UpdateUserRequest extends FormRequest
             'phone' => 'nullable|string|max:64',
             'role' => ['required', Rule::in(User::ASSIGNABLE_ROLES)],
             'current_car_id' => 'nullable|integer|exists:cars,id',
+            'commission_percent' => 'nullable|numeric|min:0|max:100',
         ];
     }
 }

@@ -4,6 +4,7 @@ namespace App\Events;
 
 use App\Models\Order;
 use Illuminate\Broadcasting\Channel;
+use Illuminate\Broadcasting\PrivateChannel;
 use Illuminate\Broadcasting\InteractsWithSockets;
 use Illuminate\Contracts\Broadcasting\ShouldBroadcastNow;
 use Illuminate\Foundation\Events\Dispatchable;
@@ -25,7 +26,7 @@ class ClientOrderUpdated implements ShouldBroadcastNow
 
     public function broadcastOn()
     {
-        return new Channel('user.'.$this->order->client_id);
+        return new PrivateChannel('user.'.$this->order->client_id);
     }
 
     public function broadcastAs()

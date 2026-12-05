@@ -225,6 +225,28 @@ class YandexGeocodeService
     }
 
     /**
+     * Параметры зоны для Suggest API (ll/spn/strict_bounds) из тех же
+     * настроек зоны обслуживания. Раньше маршрут /api/suggest держал
+     * захардкоженные координаты одного района.
+     */
+    public function suggestAreaParams(): array
+    {
+        $area = $this->serviceArea();
+
+        if ($area === null) {
+            return [];
+        }
+
+        $params = $this->serviceAreaParams();
+
+        return [
+            'll' => $params['ll'],
+            'spn' => $params['spn'],
+            'strict_bounds' => 1,
+        ];
+    }
+
+    /**
      * The configured service area as centre + radius, or null when
      * the restriction is switched off (fields cleared by the admin).
      * Shared by the Yandex restriction above and the OpenStreetMap

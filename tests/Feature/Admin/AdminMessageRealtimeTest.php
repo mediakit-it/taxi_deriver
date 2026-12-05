@@ -43,7 +43,7 @@ class AdminMessageRealtimeTest extends TestCase
                 $channel = is_array($channels) ? $channels[0] : $channels;
                 $payload = $event->broadcastWith();
 
-                return $channel->name === 'admin'
+                return $channel->name === 'private-admin'
                     && $event->broadcastAs() === 'sendMailAdmin'
                     && $payload['user']['id'] === $driver->id
                     && $payload['user']['name'] === 'Иван Петров'

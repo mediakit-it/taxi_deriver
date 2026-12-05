@@ -24,7 +24,7 @@ class MessageSent implements ShouldBroadcastNow
 
     public function broadcastOn()
     {
-        return new Channel('user.'.$this->message->user_id); // Название канала должно совпадать
+        return new PrivateChannel('user.'.$this->message->user_id); // Название канала должно совпадать
     }
 
     public function broadcastAs()

@@ -4,6 +4,7 @@ namespace App\Events;
 
 use App\Models\ClientNotification;
 use Illuminate\Broadcasting\Channel;
+use Illuminate\Broadcasting\PrivateChannel;
 use Illuminate\Broadcasting\InteractsWithSockets;
 use Illuminate\Contracts\Broadcasting\ShouldBroadcastNow;
 use Illuminate\Foundation\Events\Dispatchable;
@@ -19,7 +20,7 @@ class ClientNotificationCreated implements ShouldBroadcastNow
 
     public function broadcastOn()
     {
-        return new Channel('user.'.$this->notification->user_id);
+        return new PrivateChannel('user.'.$this->notification->user_id);
     }
 
     public function broadcastAs()

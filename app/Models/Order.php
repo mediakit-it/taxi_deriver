@@ -108,6 +108,11 @@ class Order extends Model
 
     protected $casts = [
         'driver_offered_at' => 'datetime',
+        'commission_percent' => 'decimal:2',
+        'price_base' => 'decimal:2',
+        'price_coefficient' => 'decimal:2',
+        'commission_amount' => 'decimal:2',
+        'driver_earning' => 'decimal:2',
     ];
 
     // Подписи статусов для админки (те же, что в списках заказов)

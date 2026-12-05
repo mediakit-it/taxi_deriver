@@ -16,7 +16,6 @@ class EventServiceProvider extends ServiceProvider
     protected $listen = [
         Registered::class => [
             SendEmailVerificationNotification::class,
-            \App\Listeners\ExportUsersAfterRegistration::class, // Добавлен ваш Listener
         ],
         \App\Events\OrderCreated::class => [
             \App\Listeners\SendTelegramOrderNotification::class,

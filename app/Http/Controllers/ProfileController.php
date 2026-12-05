@@ -14,13 +14,27 @@ class ProfileController extends Controller
     public function updateProfile(Request $request){
 
         $user = Auth::user();
-        \Log::info($request->all());
 
         if(!$user){
             return response()->json(['error' => 'Unauthenticated'], 401);
         }
 
-         $user->update($request->all());   
+        // Безопасность (аудит 04.12.2026, C1): раньше здесь было
+        // $user->update($request->all()) - любой авторизованный клиент
+        // мог передать role=superadmin (role есть в $fillable User) и
+        // получить доступ в веб-панель. Теперь - только белый список
+        // полей профиля и валидация; role, password, is_blocked и
+        // current_car_id отсюда не меняются (пароль - отдельным методом
+        // updatePassword, роль - только из админки).
+        $data = $request->validate([
+            'first_name' => ['sometimes', 'nullable', 'string', 'max:255'],
+            'last_name' => ['sometimes', 'nullable', 'string', 'max:255'],
+            'phone' => ['sometimes', 'nullable', 'string', 'max:32'],
+            'email' => ['sometimes', 'nullable', 'email', 'max:255',
+                \Illuminate\Validation\Rule::unique('users', 'email')->ignore($user->id)],
+        ]);
+
+        $user->update($data);
 
 
         return response()->json([
@@ -36,6 +50,10 @@ class ProfileController extends Controller
 
         if($user){
             
+            $request->validate([
+                'newPassword' => ['required', 'string', 'min:8', 'max:255'],
+            ]);
+
             $user->password = Hash::make($request->input('newPassword'));
             $user->save();
 
@@ -75,40 +93,5 @@ class ProfileController extends Controller
         }
     }
 
-    public function deleteAddress(Request $request)
-    {
-        $user = Auth::user();
-
-        if ($user) {
-            try {
-                 
-                $address = Address::where([
-                    ['id', $request->input('id_address')],
-                    ['user_id', $user->id]
-                ])->first();
-
-                if ($address) {
-                    // Удаление адреса
-                    $address->delete();
-                    return response()->json([
-                        'status' => 'success',
-                    ]);
-                } else {
-                    // Адрес не найден
-                    return response()->json([
-                        'status' => 'error',
-                        'message' => 'Address not found'
-                    ]);
-                }
-            } catch (\Exception $e) {
-                return response()->json([
-                    'status' => 'error',
-                    'message' => $e->getMessage()
-                ]);
-            }
-        } else {
-            return response()->json(['error' => 'Unauthenticated'], 401);
-        }
-    }
 
 }

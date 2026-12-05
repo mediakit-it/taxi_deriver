@@ -33,15 +33,15 @@ class OrderSent implements ShouldBroadcastNow
     public function broadcastOn()
     {
         if ($this->userId) {
-            return new Channel('user.' . $this->userId);
+            return new PrivateChannel('user.' . $this->userId);
         }
 
         if ($this->role) {
-            return new Channel('role.' . $this->role); // например: role.driving
+            return new PrivateChannel('role.' . $this->role); // например: role.driving
         }
 
         // По умолчанию (если ничего не указано) можно выбросить исключение или канал general
-        return new Channel('orders.general');
+        return new PrivateChannel('orders.general');
     }
 
     public function broadcastAs()

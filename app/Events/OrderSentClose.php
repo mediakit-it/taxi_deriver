@@ -31,7 +31,7 @@ class OrderSentClose implements ShouldBroadcastNow
 
     public function broadcastOn()
     {
-            return new Channel('role.driving'); // например: role.driving
+            return new PrivateChannel('role.driving'); // например: role.driving
     }
 
     public function broadcastAs()

@@ -88,6 +88,14 @@
 											</select>
 										</div>
 									</div>
+									<div class="col-sm-12 col-md-12 col-xl-4">
+										<div class="form-group">
+											<label class="form-label text-muted">Комиссия службы, % (индивидуально):</label>
+											<input type="number" step="0.01" min="0" max="100" class="form-control" name="commission_percent"
+												value="{{ old('commission_percent', $user->commission_percent) }}"
+												placeholder="Пусто = общий процент из настроек">
+										</div>
+									</div>
 									@endif
 									<div class="col-sm-12 col-md-12 col-xl-4">
 										<div class="form-group">

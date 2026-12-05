@@ -145,6 +145,7 @@ class User extends Authenticatable implements JWTSubject
         'password',
         'role',
         'current_car_id',
+        'commission_percent',
     ];
 
     /**
@@ -165,6 +166,7 @@ class User extends Authenticatable implements JWTSubject
     protected $casts = [
         'password' => 'hashed',
         'is_blocked' => 'boolean',
+        'commission_percent' => 'decimal:2',
     ];
 
     protected $with = ['car'];
@@ -172,6 +174,26 @@ class User extends Authenticatable implements JWTSubject
     public function car()
     {
         return $this->hasOne(Car::class);
+    }
+
+    // FCM-токены устройств пользователя (push-уведомления)
+    public function deviceTokens()
+    {
+        return $this->hasMany(DeviceToken::class);
+    }
+
+    /**
+     * Процент комиссии службы для этого водителя: индивидуальный
+     * (users.commission_percent), если задан, иначе общий из
+     * настроек (default_commission_percent, по умолчанию 0).
+     */
+    public function effectiveCommissionPercent(): float
+    {
+        if ($this->commission_percent !== null) {
+            return (float) $this->commission_percent;
+        }
+
+        return (float) Setting::get('default_commission_percent', 0);
     }
 
     // Автомобиль, к которому привязано устройство, на котором

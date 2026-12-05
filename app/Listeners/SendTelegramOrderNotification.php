@@ -19,26 +19,19 @@ class SendTelegramOrderNotification implements ShouldQueue
     public function handle(OrderCreated $event)
     {
         try {
-            // Получаем последний созданный заказ
-            $order = \App\Models\Order::latest()->first();
-            
+            // Заказ берём из события, а не «последний созданный»:
+            // раньше при параллельных заказах и при любых событиях
+            // обновления уведомление уходило про чужой заказ.
+            // Событие без заказа - сигнал обновления панели, не создание.
+            $order = $event->order;
+
             if (!$order) {
                 return;
             }
 
-            // ✅ ПРОВЕРКА 1: Статус должен быть 'pending' (новый заказ)
-            if ($order->status !== \App\Models\Order::STATUS_PENDING) {
-                return; // Если статус не 'pending' - не отправляем
-            }
-
-            // ✅ ПРОВЕРКА 2: Заказ должен быть создан не более 10 секунд назад
-            if ($order->created_at->diffInSeconds(now()) > 10) {
-                return; // Если заказ старый - не отправляем
-            }
-
-            // ✅ ПРОВЕРКА 3: Нет назначенного водителя
+            // Уведомляем только о свободном новом заказе без водителя.
             if ($order->driver_id !== null) {
-                return; // Если водитель уже назначен - не отправляем
+                return;
             }
 
             // Отправляем сообщение
