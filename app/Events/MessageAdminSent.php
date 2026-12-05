@@ -23,7 +23,7 @@ class MessageAdminSent implements ShouldBroadcastNow
 
     public function broadcastOn()
     {
-        return new Channel('admin'); // Название канала должно совпадать
+        return new PrivateChannel('admin'); // Название канала должно совпадать
     }
 
     public function broadcastAs()

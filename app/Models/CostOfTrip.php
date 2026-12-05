@@ -14,11 +14,19 @@ class CostOfTrip extends Model  // ← было LocationPrice, исправил�
     protected $fillable = [
         'name',
         'display_name',
-        'price'
+        'price',
+        'base_fare',
+        'per_km',
+        'per_min',
+        'min_price',
     ];
 
     protected $casts = [
         'price' => 'decimal:2',
+        'base_fare' => 'decimal:2',
+        'per_km' => 'decimal:2',
+        'per_min' => 'decimal:2',
+        'min_price' => 'decimal:2',
     ];
 
     /**

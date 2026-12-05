@@ -37,6 +37,9 @@ class AppSettingsController extends Controller
                 // режимы цены/назначения, предзаказы, источники, оценки
                 'functional' => [
                     'price_mode' => $functional['price_mode'],
+                    // Текущий повышающий коэффициент (погода/диспетчер):
+                    // приложение показывает его клиенту до заказа.
+                    'surge' => app(\App\Services\WeatherSurgeService::class)->current(),
                     'assignment_mode' => $functional['assignment_mode'],
                     'preorders_enabled' => $functional['preorders_enabled'],
                     'order_sources' => $functional['order_sources'],

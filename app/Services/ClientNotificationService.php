@@ -6,6 +6,8 @@ use App\Events\ClientNotificationCreated;
 use App\Models\ClientNotification;
 use App\Models\Message;
 use App\Models\Order;
+use App\Models\User;
+use App\Services\Push\FcmService;
 use Illuminate\Support\Str;
 
 class ClientNotificationService
@@ -63,6 +65,23 @@ class ClientNotificationService
         ]);
 
         event(new ClientNotificationCreated($notification));
+
+        // Push дублем к записи ленты: лента видна только в открытом
+        // приложении, push будит закрытое. Сбой push не ломает заказ.
+        try {
+            $fcm = app(FcmService::class);
+            if ($fcm->configured()) {
+                $user = User::find($userId);
+                if ($user) {
+                    $fcm->sendToUser($user, $title, $body, [
+                        'type' => $type,
+                        'order_id' => $orderId !== null ? (string) $orderId : '',
+                    ]);
+                }
+            }
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning('Client push failed', ['message' => $e->getMessage()]);
+        }
 
         return $notification;
     }
